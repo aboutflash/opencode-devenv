@@ -1,0 +1,30 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "requesty/${AI_MODEL}",
+  "provider": {
+    "requesty": {
+      "models": {
+        "${AI_MODEL}": { "name": "${AI_MODEL}" }
+      }
+    }
+  },
+  "instructions": [
+    "/guidance.md",
+    "/CBM.md"
+  ],
+  "mcp": {
+    "servers": {
+      "codebase-memory-mcp": {
+        "type": "local",
+        "command": ["codebase-memory-mcp"],
+        "protocol": "legacy"
+      },
+      "github": {
+        "type": "remote",
+        "url": "https://api.githubcopilot.com/mcp/",
+        "oauth": false,
+        "headers": { "Authorization": "Bearer {env:GITHUB_MCP_PAT}" }
+      }
+    }
+  }
+}

@@ -1,0 +1,4 @@
+# Shell-Skripte immer mit LF, sonst brechen sie im Container (Windows/macOS)
+*.sh            text eol=lf
+image/init.sh   text eol=lf
+image/devenv-onboard text eol=lf

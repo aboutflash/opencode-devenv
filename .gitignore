@@ -1,0 +1,7 @@
+# Persönliche Zugangsdaten und Schlüssel, niemals committen
+.env
+ssh/
+*.env.local
+
+# Lokale Artefakte
+.DS_Store

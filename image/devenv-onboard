@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+FAIL=0
+ok()  { printf '  [OK]     %s\n' "$1"; }
+bad() { printf '  [FEHLT]  %s\n' "$1"; FAIL=1; }
+
+echo "== GitHub-Token =="
+if [ -z "${GITHUB_MCP_PAT:-}" ]; then
+  bad "GITHUB_MCP_PAT ist nicht gesetzt"
+  cat <<'EOF'
+  So erzeugst du einen Fine-grained Token:
+  1. https://github.com/settings/personal-access-tokens öffnen, "Generate new token" wählen
+  2. Namen vergeben und einen Ablauf setzen (z. B. 90 Tage)
+  3. Resource owner: dein Konto oder die Organisation
+     Repository access: "Only select repositories", nur die benötigten Repos
+  4. Repository permissions:
+       Contents: Read and write
+       Metadata: Read-only
+       Pull requests: Read and write (nur falls benötigt)
+  5. Token kopieren und in deiner lokalen .env bei GITHUB_MCP_PAT eintragen
+  6. Container neu starten und dieses Skript erneut ausführen
+
+  Falls Fine-grained Tokens nicht erlaubt sind:
+  klassischer Token unter https://github.com/settings/tokens (Scope "repo").
+EOF
+else
+  if LOGIN=$(curl -fsS -H "Authorization: Bearer $GITHUB_MCP_PAT" https://api.github.com/user \
+             | grep -o '"login": *"[^"]*"' | cut -d'"' -f4); then
+    ok "GitHub-Token gültig, Benutzer: $LOGIN"
+  else
+    bad "GitHub-Token ist ungültig oder hat zu wenig Rechte"
+  fi
+fi
+
+echo
+echo "== Requesty-Key =="
+if [ -z "${REQUESTY_API_KEY:-}" ]; then
+  bad "REQUESTY_API_KEY ist nicht gesetzt"
+  echo "  Key vom Admin oder aus dem Requesty-Dashboard holen und in .env eintragen."
+else
+  if curl -fsS -o /dev/null -H "Authorization: Bearer $REQUESTY_API_KEY" "${AI_BASE_URL}/models"; then
+    ok "Requesty erreichbar, Key akzeptiert"
+  else
+    bad "Requesty-Key ungültig oder Endpunkt nicht erreichbar"
+  fi
+fi
+
+echo
+echo "== Werkzeuge =="
+command -v opencode                >/dev/null && ok "opencode vorhanden"               || bad "opencode fehlt"
+command -v rtk                     >/dev/null && ok "rtk vorhanden"                    || bad "rtk fehlt"
+command -v codebase-memory-mcp     >/dev/null && ok "codebase-memory-mcp vorhanden"    || bad "codebase-memory-mcp fehlt"
+[ -f /guidance.md ] && [ -f /CBM.md ] && ok "guidance.md und CBM.md vorhanden" \
+  || bad "guidance.md oder CBM.md fehlt im Container-Root"
+
+echo
+if [ "$FAIL" -eq 0 ]; then
+  echo "Alles bereit. OpenCode startest du mit: podman compose -p <name> exec dev opencode"
+else
+  echo "Behebe die Punkte oben, ändere die .env und starte den Container neu."
+  exit 1
+fi
