@@ -26,6 +26,15 @@ podman machine start
 
 Prüfen: `podman compose version`
 
+**Nur Ubuntu-Server mit installiertem Docker-Compose-Plugin:** Meldet `podman compose` den Fehler „Cannot connect to the Docker daemon … podman.sock", aktiviere den Podman-Socket für deinen Benutzer:
+
+```bash
+systemctl --user enable --now podman.socket
+loginctl enable-linger $USER
+```
+
+Auf macOS und Windows ist dieser Schritt nicht nötig, dort stellt `podman machine` den Socket bereit.
+
 ## 2. Repository klonen
 
 ```bash
@@ -169,6 +178,7 @@ loginctl enable-linger $USER
 | GitHub-Token abgelehnt | Rechte und Repo-Auswahl prüfen, Token neu erzeugen |
 | Modell wird nicht gefunden | `AI_MODEL` prüfen, dann `devenv-onboard` ausführen |
 | Container startet nicht | `podman compose -p anna logs dev` |
+| „Cannot connect to the Docker daemon … podman.sock" | Podman-Socket aktivieren, siehe Voraussetzungen |
 | `mcp list` zeigt keine Server | Container neu starten, dann erneut prüfen. Falls weiter leer: `podman compose -p anna exec dev opencode debug config` |
 | `rtk` zeigt Hook oder Konfiguration als fehlend | Mit `-u node` ausführen, sonst prüft RTK das Root-Home |
 | Git meldet „dubious ownership" im Home | Befehl als `node` ausführen (`-u node`) |
