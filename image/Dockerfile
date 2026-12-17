@@ -30,10 +30,15 @@ RUN curl -fsSL https://raw.githubusercontent.com/DeusData/codebase-memory-mcp/ma
  && rm -f /tmp/cbm-install.sh \
  && codebase-memory-mcp --version
 
-# OpenCode global (Paketname vor dem ersten Build prüfen)
+# OpenCode global. Das echte Binary wird nach opencode-bin verschoben und
+# durch einen Wrapper ersetzt, der immer als Nutzer node startet.
 RUN npm config set allow-scripts=@opencode/cli --location=user
 RUN npm install -g @opencode/cli \
- && npm cache clean --force
+ && npm cache clean --force \
+ && test -e /usr/local/bin/opencode \
+ && mv /usr/local/bin/opencode /usr/local/bin/opencode-bin
+COPY opencode-wrapper /usr/local/bin/opencode
+RUN chmod 0755 /usr/local/bin/opencode
 
 # sshd: nur Key-Login. Host-Keys werden beim Start pro Container erzeugt.
 RUN mkdir -p /run/sshd \
