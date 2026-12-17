@@ -91,6 +91,8 @@ Das Skript prüft GitHub-Token, Requesty-Key, die Werkzeuge und die Dateien `gui
 podman compose -p anna exec dev opencode
 ```
 
+Der Befehl startet OpenCode automatisch als Nutzer `node`. Dafür sorgt ein Wrapper im Image, sodass du kein `-u node` angeben musst.
+
 Oder per SSH, sofern der Port im Netz erreichbar ist:
 ```bash
 ssh -p <SSH_PORT> node@<server-adresse>
@@ -98,6 +100,23 @@ opencode
 ```
 
 Projekte klonst du nach `~/IdeaProjects`. Für die Bearbeitung im IDE kannst du lokal arbeiten und per Git synchronisieren.
+
+### Werkzeuge prüfen
+
+```bash
+# MCP-Server: beide sollten "connected" zeigen
+podman compose -p anna exec dev opencode mcp list
+
+# RTK: Installation und Konfiguration (als node, daher -u node)
+podman compose -p anna exec -u node dev rtk init --show
+
+# RTK: bisher eingesparte Tokens (als node, daher -u node)
+podman compose -p anna exec -u node dev rtk gain
+```
+
+Der Container startet den OpenCode-Dienst beim Start vor, daher zeigt `mcp list` direkt nach dem Start die Server an. Falls doch nichts erscheint, Container neu starten und erneut prüfen.
+
+Befehle, die du nicht über `opencode` oder `devenv-onboard` startest, laufen standardmäßig als root. Für Arbeiten im Home-Verzeichnis deshalb immer `-u node` angeben.
 
 ## 9. Projektspezifische Konfiguration
 
@@ -125,6 +144,16 @@ podman compose -p anna up -d --build
 
 Projekte, Sitzungen und Datenbank liegen in benannten Volumes und bleiben erhalten.
 
+**Achtung zu OpenCode:** OpenCode ist bewusst nicht auf eine Version festgelegt, damit du immer die aktuelle erhältst. Der Build nutzt jedoch den Cache. Solange sich das Dockerfile nicht ändert, bleibt der Schritt mit der installierten Version erhalten, und ein normales `--build` zieht keine neue Version. Für ein echtes Update daher ohne Cache bauen:
+
+```bash
+git pull
+podman compose -p anna build --no-cache
+podman compose -p anna up -d --force-recreate
+```
+
+Danach mit `podman compose -p anna exec dev opencode --version` die Version prüfen. Das Vollbuild dauert länger, deshalb regelmäßig statt bei jedem Update.
+
 ## 11. Hintergrundbetrieb (Ubuntu)
 
 ```bash
@@ -140,6 +169,9 @@ loginctl enable-linger $USER
 | GitHub-Token abgelehnt | Rechte und Repo-Auswahl prüfen, Token neu erzeugen |
 | Modell wird nicht gefunden | `AI_MODEL` prüfen, dann `devenv-onboard` ausführen |
 | Container startet nicht | `podman compose -p anna logs dev` |
+| `mcp list` zeigt keine Server | Container neu starten, dann erneut prüfen. Falls weiter leer: `podman compose -p anna exec dev opencode debug config` |
+| `rtk` zeigt Hook oder Konfiguration als fehlend | Mit `-u node` ausführen, sonst prüft RTK das Root-Home |
+| Git meldet „dubious ownership" im Home | Befehl als `node` ausführen (`-u node`) |
 
 ## Sicherheit
 
