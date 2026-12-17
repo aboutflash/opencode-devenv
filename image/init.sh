@@ -4,7 +4,7 @@ set -euo pipefail
 export HOME=/home/node
 
 # Befehl als Nutzer node ausführen. Als Array, damit auch exec funktioniert.
-NODE_RUN=(setpriv --reuid=node --regid=node --init-groups env HOME="$HOME")
+NODE_RUN=(setpriv --reuid=node --regid=node --init-groups env HOME="$HOME" USER=node LOGNAME=node)
 run_as_node() { "${NODE_RUN[@]}" "$@"; }
 
 : "${AI_BASE_URL:?AI_BASE_URL fehlt in der .env}"
@@ -52,6 +52,12 @@ run_as_node bash -c "envsubst '\$AI_MODEL' \
 # 7) RTK für OpenCode registrieren (idempotent)
 run_as_node rtk init -g --opencode --auto-patch || true
 
-# 8) sshd starten, danach als node weiterlaufen
+# 8) sshd starten
 /usr/sbin/sshd
+
+# 9) OpenCode-Dienst aufwärmen: der erste Aufruf nach dem Start zeigt sonst noch keine MCP-Server.
+#    Läuft im Hintergrund, Fehler werden ignoriert.
+( run_as_node /usr/local/bin/opencode-bin mcp list >/dev/null 2>&1 || true ) &
+
+# 10) Als node weiterlaufen
 exec "${NODE_RUN[@]}" "$@"
