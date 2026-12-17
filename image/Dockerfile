@@ -31,7 +31,7 @@ RUN curl -fsSL https://raw.githubusercontent.com/DeusData/codebase-memory-mcp/ma
  && codebase-memory-mcp --version
 
 # OpenCode global (Paketname vor dem ersten Build prüfen)
-RUN npm install -g opencode-ai \
+RUN npm install -g @opencode/cli \
  && npm cache clean --force
 
 # sshd: nur Key-Login. Host-Keys werden beim Start pro Container erzeugt.
