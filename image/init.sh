@@ -2,9 +2,10 @@
 set -euo pipefail
 
 export HOME=/home/node
-run_as_node() {
-  setpriv --reuid=node --regid=node --init-groups env HOME="$HOME" "$@"
-}
+
+# Befehl als Nutzer node ausführen. Als Array, damit auch exec funktioniert.
+NODE_RUN=(setpriv --reuid=node --regid=node --init-groups env HOME="$HOME")
+run_as_node() { "${NODE_RUN[@]}" "$@"; }
 
 : "${AI_BASE_URL:?AI_BASE_URL fehlt in der .env}"
 : "${AI_MODEL:?AI_MODEL fehlt in der .env}"
@@ -12,13 +13,23 @@ run_as_node() {
 # 1) Host-Keys pro Container erzeugen
 ssh-keygen -A >/dev/null
 
-# 2) Public Keys des Nutzers übernehmen
+# 2) Verzeichnisse als node anlegen, inklusive aller Zwischenordner.
+#    install -d legt nur das letzte Verzeichnis mit Owner an, deshalb jedes einzeln.
+install -d -m 755 -o node -g node \
+  "$HOME" \
+  "$HOME/.config" \
+  "$HOME/.config/opencode" \
+  "$HOME/.config/rtk" \
+  "$HOME/.claude" \
+  "$HOME/IdeaProjects"
+
+# 3) Public Keys des Nutzers übernehmen
 if [ -f /run/devenv/authorized_keys ]; then
   install -d -m 700 -o node -g node "$HOME/.ssh"
   install -m 600 -o node -g node /run/devenv/authorized_keys "$HOME/.ssh/authorized_keys"
 fi
 
-# 3) Git-Identität
+# 4) Git-Identität
 if [ -n "${GIT_USER_NAME:-}" ] && [ -n "${GIT_USER_EMAIL:-}" ]; then
   run_as_node git config --global user.name  "$GIT_USER_NAME"
   run_as_node git config --global user.email "$GIT_USER_EMAIL"
@@ -26,22 +37,21 @@ if [ -n "${GIT_USER_NAME:-}" ] && [ -n "${GIT_USER_EMAIL:-}" ]; then
   run_as_node git config --global pull.rebase true
 fi
 
-# 4) Systemkonfiguration: gesperrt, root-eigen, nur Provider-Endpunkt und Key
+# 5) Systemkonfiguration: gesperrt, root-eigen
 install -d -m 755 /etc/opencode
 envsubst '$AI_BASE_URL' \
   < /etc/devenv/opencode.system.json.tmpl \
   > /etc/opencode/opencode.json
 chmod 644 /etc/opencode/opencode.json
 
-# 5) Globale Team-Konfiguration: Modell-Default, MCPs, Instructions
-install -d -o node -g node "$HOME/.config/opencode"
+# 6) Globale Team-Konfiguration
 run_as_node bash -c "envsubst '\$AI_MODEL' \
   < /etc/devenv/opencode.json.tmpl \
   > $HOME/.config/opencode/opencode.json"
 
-# 6) RTK für OpenCode registrieren (idempotent)
+# 7) RTK für OpenCode registrieren (idempotent)
 run_as_node rtk init -g --opencode --auto-patch || true
 
-# 7) sshd starten, danach als Nutzer node weiterlaufen
+# 8) sshd starten, danach als node weiterlaufen
 /usr/sbin/sshd
-exec run_as_node "$@"
+exec "${NODE_RUN[@]}" "$@"
