@@ -29,6 +29,23 @@ if [ -f /run/devenv/authorized_keys ]; then
   install -m 600 -o node -g node /run/devenv/authorized_keys "$HOME/.ssh/authorized_keys"
 fi
 
+# 3b) Secrets und DATABASE_URL dauerhaft bereitstellen. Bei jedem Start aus der .env neu geschrieben,
+#     damit sie auch in SSH-Sitzungen verfügbar sind (dort gibt es keine Container-Umgebung).
+SECRETS_DIR="$HOME/.config/devenv"
+install -d -m 700 -o node -g node "$SECRETS_DIR"
+(umask 077; printf '%s' "${REQUESTY_API_KEY:-}" > "$SECRETS_DIR/requesty_api_key")
+(umask 077; printf '%s' "${GITHUB_MCP_PAT:-}"   > "$SECRETS_DIR/github_mcp_pat")
+chown node:node "$SECRETS_DIR/requesty_api_key" "$SECRETS_DIR/github_mcp_pat"
+chmod 600 "$SECRETS_DIR/requesty_api_key" "$SECRETS_DIR/github_mcp_pat"
+
+ENV_FILE="$HOME/.devenv_env"
+(umask 077; printf 'export DATABASE_URL=%s\n' "$(printf '%q' "${DATABASE_URL:-}")" > "$ENV_FILE")
+chown node:node "$ENV_FILE"
+for rc in "$HOME/.profile" "$HOME/.bashrc"; do
+  grep -qs 'devenv_env' "$rc" || printf '\n[ -f ~/.devenv_env ] && . ~/.devenv_env\n' >> "$rc"
+  chown node:node "$rc"
+done
+
 # 4) Git-Identität
 if [ -n "${GIT_USER_NAME:-}" ] && [ -n "${GIT_USER_EMAIL:-}" ]; then
   run_as_node git config --global user.name  "$GIT_USER_NAME"
