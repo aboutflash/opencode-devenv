@@ -31,6 +31,7 @@ RUN curl -fsSL https://raw.githubusercontent.com/DeusData/codebase-memory-mcp/ma
  && codebase-memory-mcp --version
 
 # OpenCode global (Paketname vor dem ersten Build prüfen)
+RUN npm config set allow-scripts=@opencode/cli --location=user
 RUN npm install -g @opencode/cli \
  && npm cache clean --force
 
