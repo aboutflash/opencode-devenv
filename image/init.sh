@@ -10,9 +10,6 @@ run_as_node() { "${NODE_RUN[@]}" "$@"; }
 : "${AI_BASE_URL:?AI_BASE_URL fehlt in der .env}"
 : "${AI_MODEL:?AI_MODEL fehlt in der .env}"
 
-# 1) Host-Keys pro Container erzeugen
-ssh-keygen -A >/dev/null
-
 # 2) Verzeichnisse als node anlegen, inklusive aller Zwischenordner.
 #    install -d legt nur das letzte Verzeichnis mit Owner an, deshalb jedes einzeln.
 install -d -m 755 -o node -g node \
@@ -22,29 +19,6 @@ install -d -m 755 -o node -g node \
   "$HOME/.config/rtk" \
   "$HOME/.claude" \
   "$HOME/projects"
-
-# 3) Public Keys des Nutzers übernehmen
-if [ -f /run/devenv/authorized_keys ]; then
-  install -d -m 700 -o node -g node "$HOME/.ssh"
-  install -m 600 -o node -g node /run/devenv/authorized_keys "$HOME/.ssh/authorized_keys"
-fi
-
-# 3b) Secrets und DATABASE_URL dauerhaft bereitstellen. Bei jedem Start aus der .env neu geschrieben,
-#     damit sie auch in SSH-Sitzungen verfügbar sind (dort gibt es keine Container-Umgebung).
-SECRETS_DIR="$HOME/.config/devenv"
-install -d -m 700 -o node -g node "$SECRETS_DIR"
-(umask 077; printf '%s' "${REQUESTY_API_KEY:-}" > "$SECRETS_DIR/requesty_api_key")
-(umask 077; printf '%s' "${GITHUB_MCP_PAT:-}"   > "$SECRETS_DIR/github_mcp_pat")
-chown node:node "$SECRETS_DIR/requesty_api_key" "$SECRETS_DIR/github_mcp_pat"
-chmod 600 "$SECRETS_DIR/requesty_api_key" "$SECRETS_DIR/github_mcp_pat"
-
-ENV_FILE="$HOME/.devenv_env"
-(umask 077; printf 'export DATABASE_URL=%s\n' "$(printf '%q' "${DATABASE_URL:-}")" > "$ENV_FILE")
-chown node:node "$ENV_FILE"
-for rc in "$HOME/.profile" "$HOME/.bashrc"; do
-  grep -qs 'devenv_env' "$rc" || printf '\n[ -f ~/.devenv_env ] && . ~/.devenv_env\n' >> "$rc"
-  chown node:node "$rc"
-done
 
 # 4) Git-Identität
 if [ -n "${GIT_USER_NAME:-}" ] && [ -n "${GIT_USER_EMAIL:-}" ]; then
@@ -69,12 +43,17 @@ run_as_node bash -c "envsubst '\$AI_MODEL' \
 # 7) RTK für OpenCode registrieren (idempotent)
 run_as_node rtk init -g --opencode --auto-patch || true
 
-# 8) sshd starten
-/usr/sbin/sshd
-
-# 9) OpenCode-Dienst aufwärmen: der erste Aufruf nach dem Start zeigt sonst noch keine MCP-Server.
+# 8) OpenCode-Dienst (Weboberfläche) auf allen Interfaces des Containers starten.
+#    Erreichbar ist er nur über den Loopback-Port des Hosts (siehe compose.yaml).
+#    Anschließend einmal MCP abfragen: der erste Aufruf nach dem Start zeigt sonst noch keine Server.
 #    Läuft im Hintergrund, Fehler werden ignoriert.
-( run_as_node /usr/local/bin/opencode-bin mcp list >/dev/null 2>&1 || true ) &
+(
+  OC=/usr/local/bin/opencode-bin
+  run_as_node "$OC" service set hostname 0.0.0.0 \
+    && run_as_node "$OC" service set port 49374 \
+    && run_as_node "$OC" service start
+  run_as_node "$OC" mcp list >/dev/null 2>&1
+) >/dev/null 2>&1 || true &
 
-# 10) Als node weiterlaufen
+# 9) Als node weiterlaufen
 exec "${NODE_RUN[@]}" "$@"

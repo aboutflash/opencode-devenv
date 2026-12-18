@@ -1,13 +1,13 @@
 # opencode-devenv
 
-Persönliche Container-Entwicklungsumgebung mit OpenCode, RTK, codebase-memory-mcp, GitHub-MCP, Node.js 24, Python (uv) und Postgres. Läuft rootless mit Podman auf Ubuntu, macOS und Windows.
+Persönliche Container-Entwicklungsumgebung mit OpenCode, RTK, codebase-memory-mcp, GitHub-MCP, Node.js 24, Python (uv). Läuft rootless mit Podman auf Ubuntu, macOS und Windows.
 
 ## 1. Voraussetzungen
 
 - Podman mit Compose-Unterstützung
 - GitHub-Konto mit Zugriff auf deine Repos
 - Requesty-API-Key
-- SSH-Schlüsselpaar (`ssh-keygen -t ed25519`), falls noch nicht vorhanden
+- Für den Zugriff auf die Weboberfläche von deinem Rechner: SSH-Zugang zum Server (siehe Abschnitt 9)
 
 **Ubuntu / Debian:**
 ```bash
@@ -46,8 +46,7 @@ cd opencode-devenv
 
 ```bash
 cp .env.example .env
-mkdir -p ssh ~/IdeaProjects
-cat ~/.ssh/id_ed25519.pub > ssh/authorized_keys
+mkdir -p ~/IdeaProjects
 ```
 
 In `.env` trägst du ein:
@@ -59,11 +58,9 @@ In `.env` trägst du ein:
 | `REQUESTY_API_KEY` | dein Requesty-Key |
 | `GITHUB_MCP_PAT` | GitHub-Token, siehe Abschnitt 4 |
 | `GIT_USER_NAME`, `GIT_USER_EMAIL` | für deine Commits |
-| `PG_PASSWORD` | z. B. mit `openssl rand -hex 24` erzeugen |
-| `SSH_PORT` | eindeutiger Port, vom Admin zuweisen |
 | `PROJECTS_DIR` | Host-Ordner für deine Projekte, Standard `~/IdeaProjects`. Muss existieren, am sichersten als absoluter Pfad. Im Container heißt er `~/projects` |
 
-`.env` und `ssh/` sind in `.gitignore` eingetragen und dürfen nie committet werden.
+`.env` ist in `.gitignore` eingetragen und darf nie committet werden.
 
 ## 4. GitHub-Token erzeugen
 
@@ -97,43 +94,21 @@ Das Skript prüft GitHub-Token, Requesty-Key, die Werkzeuge und die Dateien `gui
 
 ## 8. Mit OpenCode arbeiten
 
+**Im Terminal:**
 ```bash
 podman compose -p anna exec dev opencode
 ```
 
 Der Befehl startet OpenCode automatisch als Nutzer `node`. Dafür sorgt ein Wrapper im Image, sodass du kein `-u node` angeben musst.
 
-Oder per SSH, sofern der Port im Netz erreichbar ist:
+**Shell im Container** (als `node`, nicht als root):
 ```bash
-ssh -p <SSH_PORT> node@<server-adresse>
-opencode
+podman compose -p anna exec -u node dev bash
 ```
 
-Projekte klonst du nach `~/projects`. Der Ordner liegt auf dem Host (`PROJECTS_DIR`) und bleibt auch erhalten, wenn der Container neu gebaut wird. Du kannst die Dateien dort direkt vom Host aus bearbeiten oder sichern.
+**Weboberfläche:** siehe Abschnitt 9.
 
-Keys und `DATABASE_URL` stehen auch in SSH-Sitzungen bereit. Sie werden beim Container-Start aus der `.env` in Dateien unter `~/.config/devenv/` und `~/.devenv_env` geschrieben.
-
-### Datenbank (Postgres)
-
-Jeder hat eine eigene Postgres-Instanz, die nur im Container erreichbar ist. Benutzer `dev`, Datenbank `dev`, Passwort aus `PG_PASSWORD`. Die Verbindungs-URL steht in der Variable `DATABASE_URL`.
-
-```bash
-# In SSH-Sitzung oder per exec
-psql "$DATABASE_URL"
-
-# Direkt vom Server aus
-podman compose -p anna exec dev sh -c 'psql "$DATABASE_URL"'
-```
-
-Für GUI-Clients (DBeaver, IntelliJ) ist der Port nicht veröffentlicht. Verbinde über einen SSH-Tunnel durch den Container:
-
-```bash
-ssh -N -L 5432:db:5432 -p <SSH_PORT> node@<server-adresse>
-```
-
-Danach verbindest du dich mit `localhost:5432`, Benutzer `dev`.
-
-`PG_PASSWORD` wird nur beim ersten Anlegen der Datenbank gesetzt. Wenn du es später änderst, passe das Passwort in psql mit `ALTER USER dev PASSWORD '…';` an, oder lösche das Volume `pgdata` (dabei gehen alle Daten verloren).
+Projekte klonst du nach `~/projects`. Der Ordner liegt auf dem Host (`PROJECTS_DIR`) und bleibt auch erhalten, wenn der Container neu gebaut wird. Du kannst die Dateien dort direkt vom Host aus bearbeiten oder sichern, auch mit einer IDE, die auf dem Server läuft.
 
 ### Werkzeuge prüfen
 
@@ -152,7 +127,37 @@ Der Container startet den OpenCode-Dienst beim Start vor, daher zeigt `mcp list`
 
 Befehle, die du nicht über `opencode` oder `devenv-onboard` startest, laufen standardmäßig als root. Für Arbeiten im Home-Verzeichnis deshalb immer `-u node` angeben.
 
-## 9. Projektspezifische Konfiguration
+## 9. Weboberfläche über SSH-Tunnel
+
+Der OpenCode-Dienst im Container bietet eine Weboberfläche an, die passwortgeschützt ist. Der Container veröffentlicht sie nur auf dem Loopback des Servers (`127.0.0.1`), den Hostport wählt Podman. Von deinem Rechner erreichst du sie über einen SSH-Tunnel. Verschlüsselung und Zertifikate übernimmt SSH.
+
+**1. Hostport und Anmeldelink auf dem Server ermitteln** (im Ordner des Repositories):
+```bash
+podman compose -p anna port dev 49374
+# Beispielausgabe: 127.0.0.1:41873
+podman compose -p anna exec dev opencode pair
+```
+`opencode pair` gibt einen Link aus, der fünf Minuten gültig ist. Er meldet dich im Browser an.
+
+**2. Tunnel von deinem Rechner aus aufbauen**, mit dem Hostport aus Schritt 1 (hier `41873`):
+```bash
+ssh -N -L 49374:127.0.0.1:41873 <benutzer>@<server-adresse>
+```
+Das Fenster bleibt offen, solange der Tunnel läuft. Beenden mit `Strg+C`.
+
+**3. Link aus Schritt 1 im Browser öffnen.** Er zeigt auf `http://127.0.0.1:49374/...`, das ist das lokale Ende des Tunnels.
+
+**Linux und macOS:** `ssh` ist vorhanden, der Befehl läuft im Terminal.
+
+**Windows:** Windows 10 und 11 bringen einen OpenSSH-Client mit. Der gleiche Befehl läuft in PowerShell oder im Windows Terminal. Prüfen mit `ssh -V`. Alternativ in PuTTY unter *Connection → SSH → Tunnels* den Source port `49374` und die Destination `127.0.0.1:41873` eintragen, dann *Add*.
+
+**Tipps:**
+- Läuft auf deinem Rechner schon etwas auf Port 49374 (etwa ein lokales OpenCode), nimm einen anderen lokalen Port, z. B. `-L 4096:127.0.0.1:41873`, und ersetze im Link den Port.
+- Der Hostport ändert sich, wenn der Container neu erstellt wird. Dann Schritt 1 wiederholen.
+- Wegen des gemeinsamen Loopbacks auf dem Server können andere Benutzer des Servers den Port erreichen. Sie scheitern am Passwortschutz, teile deinen Link also nicht.
+- Läuft Podman lokal auf deinem Rechner (macOS, Windows, Linux-Desktop), brauchst du keinen Tunnel. Öffne den Link aus Schritt 1 und ersetze den Port durch den Hostport.
+
+## 10. Projektspezifische Konfiguration
 
 Eine `opencode.json` im Projekt-Root wird mit der Team-Konfiguration zusammengeführt.
 
@@ -169,7 +174,7 @@ Eine `opencode.json` im Projekt-Root wird mit der Team-Konfiguration zusammengef
 
 Ob `instructions` ersetzt oder ergänzt wird, ist noch zu prüfen. Im Zweifel die Team-Instructions im Projekt mit aufführen.
 
-## 10. Updates
+## 11. Updates
 
 ```bash
 git pull
@@ -178,7 +183,7 @@ podman compose -p anna up -d --build
 
 Projekte, Sitzungen und Datenbank liegen in benannten Volumes und bleiben erhalten.
 
-Ändert sich ein Key oder Token in der `.env`, schreibt der Container die Dateien beim nächsten Start neu:
+Ändert sich ein Key oder Token in der `.env`, erstelle den Container neu:
 
 ```bash
 podman compose -p anna up -d --force-recreate
@@ -194,18 +199,17 @@ podman compose -p anna up -d --force-recreate
 
 Danach mit `podman compose -p anna exec dev opencode --version` die Version prüfen. Das Vollbuild dauert länger, deshalb regelmäßig statt bei jedem Update.
 
-## 11. Hintergrundbetrieb (Ubuntu)
+## 12. Hintergrundbetrieb (Ubuntu)
 
 ```bash
 loginctl enable-linger $USER
 ```
 
-## 12. Fehlerbehebung
+## 13. Fehlerbehebung
 
 | Problem | Lösung |
 |---|---|
-| `port is already allocated` | `SSH_PORT` in `.env` ändern, neu starten |
-| SSH-Verbindung abgelehnt | Public Key in `ssh/authorized_keys` prüfen, `--force-recreate` |
+| Weboberfläche nicht erreichbar | `podman compose -p anna port dev 49374` prüfen, Tunnel mit dem aktuellen Hostport neu aufbauen. Läuft der Dienst? `podman compose -p anna exec dev opencode service status` |
 | GitHub-Token abgelehnt | Rechte und Repo-Auswahl prüfen, Token neu erzeugen |
 | Modell wird nicht gefunden | `AI_MODEL` prüfen, dann `devenv-onboard` ausführen |
 | Container startet nicht | `podman compose -p anna logs dev` |
@@ -213,11 +217,9 @@ loginctl enable-linger $USER
 | `mcp list` zeigt keine Server | Container neu starten, dann erneut prüfen. Falls weiter leer: `podman compose -p anna exec dev opencode debug config` |
 | `rtk` zeigt Hook oder Konfiguration als fehlend | Mit `-u node` ausführen, sonst prüft RTK das Root-Home |
 | Git meldet „dubious ownership" im Home | Befehl als `node` ausführen (`-u node`) |
-| `DATABASE_URL` in SSH-Sitzung leer | Neue SSH-Sitzung öffnen. Falls weiter leer, prüfen, ob `~/.devenv_env` existiert, und Container mit `--force-recreate` neu starten |
-| OpenCode hat keinen Zugriff auf Requesty oder GitHub | `~/.config/devenv/` prüfen. Falls die Dateien fehlen, `podman compose -p anna up -d --build` ausführen |
 
 ## Sicherheit
 
-- Token und API-Key liegen nur in deiner lokalen `.env`. Im Container werden sie als Dateien mit Modus 600 unter `~/.config/devenv/` abgelegt, nur für den Nutzer `node` lesbar.
+- Token und API-Key liegen nur in deiner lokalen `.env`. Im Container liegen sie als Umgebungsvariablen vor.
 - Tokens mit wenigen Rechten und Ablauf erzeugen.
 - Der Container hat keinen Zugriff auf einen Docker-Daemon des Hosts und läuft rootless.

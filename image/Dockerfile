@@ -4,9 +4,8 @@ ARG RTK_VERSION=1.4.0
 ARG TARGETARCH
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      git openssh-server openssh-client ca-certificates curl \
+      git openssh-client ca-certificates curl \
       python3 python3-venv python3-pip \
-      postgresql-client \
       build-essential gettext-base util-linux \
       mc \
     && rm -rf /var/lib/apt/lists/*
@@ -40,13 +39,6 @@ RUN npm install -g @opencode/cli \
  && mv /usr/local/bin/opencode /usr/local/bin/opencode-bin
 COPY opencode-wrapper /usr/local/bin/opencode
 RUN chmod 0755 /usr/local/bin/opencode
-
-# sshd: nur Key-Login. Host-Keys werden beim Start pro Container erzeugt.
-RUN mkdir -p /run/sshd \
- && sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication no/' /etc/ssh/sshd_config \
- && sed -i 's/^#\?PermitRootLogin.*/PermitRootLogin no/' /etc/ssh/sshd_config \
- && echo "AllowUsers node" >> /etc/ssh/sshd_config \
- && rm -f /etc/ssh/ssh_host_*
 
 COPY init.sh /usr/local/bin/devenv-init
 COPY devenv-onboard /usr/local/bin/devenv-onboard

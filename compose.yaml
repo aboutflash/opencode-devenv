@@ -4,45 +4,27 @@ services:
     image: opencode-devenv:local
     restart: unless-stopped
     env_file: .env
-    environment:
-      DATABASE_URL: postgres://dev:${PG_PASSWORD}@db:5432/dev
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
-    cap_add:                            # für sshd und Rechtewechsel im Init, beim ersten Test prüfen
+    cap_add:                            # für den Rechtewechsel im Init, beim ersten Test prüfen
       - CHOWN
       - DAC_OVERRIDE
       - FOWNER
       - SETUID
       - SETGID
-      - SYS_CHROOT
-      - NET_BIND_SERVICE
-      - AUDIT_WRITE
     # Host-Benutzer wird auf node (UID/GID 1000) abgebildet, damit der Projektordner beschreibbar ist
     userns_mode: "keep-id:uid=1000,gid=1000"
     mem_limit: 2g
     cpus: 2
     ports:
-      - "${SSH_PORT}:22"
+      # OpenCode-Weboberfläche nur auf dem Loopback des Hosts, Hostport wählt Podman
+      - "127.0.0.1::49374"
     volumes:
       - ide-home:/home/node
       - ${PROJECTS_DIR:-${HOME}/IdeaProjects}:/home/node/projects
-      - ./ssh/authorized_keys:/run/devenv/authorized_keys:ro
       - ./guidance.md:/guidance.md:ro
       - ./CBM.md:/CBM.md:ro
-    depends_on: [db]
-
-  db:
-    image: docker.io/library/postgres:17
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: dev
-      POSTGRES_PASSWORD: ${PG_PASSWORD}
-      POSTGRES_DB: dev
-    mem_limit: 512m
-    volumes:
-      - pgdata:/var/lib/postgresql/data
 
 volumes:
   ide-home:
-  pgdata:
