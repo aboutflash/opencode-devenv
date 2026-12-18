@@ -9,6 +9,7 @@ run_as_node() { "${NODE_RUN[@]}" "$@"; }
 
 : "${AI_BASE_URL:?AI_BASE_URL fehlt in der .env}"
 : "${AI_MODEL:?AI_MODEL fehlt in der .env}"
+: "${OPENCODE_PASSWORD:?OPENCODE_PASSWORD fehlt in der .env}"
 
 # 2) Verzeichnisse als node anlegen, inklusive aller Zwischenordner.
 #    install -d legt nur das letzte Verzeichnis mit Owner an, deshalb jedes einzeln.
@@ -51,6 +52,7 @@ run_as_node rtk init -g --opencode --auto-patch || true
   OC=/usr/local/bin/opencode-bin
   run_as_node "$OC" service set hostname 0.0.0.0 \
     && run_as_node "$OC" service set port 49374 \
+    && run_as_node "$OC" service set password "$OPENCODE_PASSWORD" \
     && run_as_node "$OC" service start
   run_as_node "$OC" mcp list >/dev/null 2>&1
 ) >/dev/null 2>&1 || true &

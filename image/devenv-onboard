@@ -47,6 +47,16 @@ else
 fi
 
 echo
+echo "== Weboberfläche =="
+if [ -z "${OPENCODE_PASSWORD:-}" ]; then
+  bad "OPENCODE_PASSWORD ist nicht gesetzt"
+elif [ "${#OPENCODE_PASSWORD}" -lt 16 ]; then
+  bad "OPENCODE_PASSWORD ist zu kurz (mindestens 16 Zeichen, z. B. openssl rand -base64 24)"
+else
+  ok "OPENCODE_PASSWORD gesetzt"
+fi
+
+echo
 echo "== Projektordner =="
 if [ -z "${PROJECTS_DIR:-}" ]; then
   bad "PROJECTS_DIR ist in der .env nicht gesetzt"

@@ -58,6 +58,8 @@ In `.env` trägst du ein:
 | `REQUESTY_API_KEY` | dein Requesty-Key |
 | `GITHUB_MCP_PAT` | GitHub-Token, siehe Abschnitt 4 |
 | `GIT_USER_NAME`, `GIT_USER_EMAIL` | für deine Commits |
+| `OPENCODE_PASSWORD` | Passwort der Weboberfläche, mindestens 16 Zeichen, z. B. `openssl rand -base64 24` |
+| `WEB_PORT` | Hostport der Weboberfläche, pro Person eindeutig, mit dem Team abstimmen |
 | `PROJECTS_DIR` | Host-Ordner für deine Projekte, Standard `~/IdeaProjects`. Muss existieren, am sichersten als absoluter Pfad. Im Container heißt er `~/projects` |
 
 `.env` ist in `.gitignore` eingetragen und darf nie committet werden.
@@ -90,7 +92,7 @@ podman compose -p anna up -d --build
 podman compose -p anna exec dev devenv-onboard
 ```
 
-Das Skript prüft GitHub-Token, Requesty-Key, die Werkzeuge und die Dateien `guidance.md` und `CBM.md`. Bei Fehlern die `.env` anpassen, dann `podman compose -p anna up -d --force-recreate` und das Skript erneut ausführen.
+Das Skript prüft GitHub-Token, Requesty-Key, das Passwort der Weboberfläche, den Projektordner, die Werkzeuge und die Dateien `guidance.md` und `CBM.md`. Bei Fehlern die `.env` anpassen, dann `podman compose -p anna up -d --force-recreate` und das Skript erneut ausführen.
 
 ## 8. Mit OpenCode arbeiten
 
@@ -129,33 +131,37 @@ Befehle, die du nicht über `opencode` oder `devenv-onboard` startest, laufen st
 
 ## 9. Weboberfläche über SSH-Tunnel
 
-Der OpenCode-Dienst im Container bietet eine Weboberfläche an, die passwortgeschützt ist. Der Container veröffentlicht sie nur auf dem Loopback des Servers (`127.0.0.1`), den Hostport wählt Podman. Von deinem Rechner erreichst du sie über einen SSH-Tunnel. Verschlüsselung und Zertifikate übernimmt SSH.
+Der OpenCode-Dienst im Container bietet eine Weboberfläche an, geschützt durch `OPENCODE_PASSWORD`. Der Container veröffentlicht sie ausschließlich auf dem Loopback des Servers (`127.0.0.1:<WEB_PORT>`). Von deinem Rechner erreichst du sie über einen SSH-Tunnel. Verschlüsselung und Zertifikate übernimmt SSH.
 
-**1. Hostport und Anmeldelink auf dem Server ermitteln** (im Ordner des Repositories):
+**Wichtig: Der Port darf nie von außen erreichbar sein.** Nach jedem Start oder Neuerstellen des Containers auf dem Server prüfen:
+
 ```bash
-podman compose -p anna port dev 49374
-# Beispielausgabe: 127.0.0.1:41873
-podman compose -p anna exec dev opencode pair
+ss -tlnp | grep <WEB_PORT>
 ```
-`opencode pair` gibt einen Link aus, der fünf Minuten gültig ist. Er meldet dich im Browser an.
 
-**2. Tunnel von deinem Rechner aus aufbauen**, mit dem Hostport aus Schritt 1 (hier `41873`):
+Die Zeile muss `127.0.0.1:<WEB_PORT>` zeigen. Steht dort `0.0.0.0`, `*` oder `[::]`, ist der Port offen: Container sofort mit `podman compose -p anna down` stoppen und den Admin informieren. Zusätzlich von einem anderen Rechner aus:
+
 ```bash
-ssh -N -L 49374:127.0.0.1:41873 <benutzer>@<server-adresse>
+curl -m 5 http://<server-adresse>:<WEB_PORT>/
 ```
-Das Fenster bleibt offen, solange der Tunnel läuft. Beenden mit `Strg+C`.
 
-**3. Link aus Schritt 1 im Browser öffnen.** Er zeigt auf `http://127.0.0.1:49374/...`, das ist das lokale Ende des Tunnels.
+Das muss in einen Timeout oder eine Ablehnung laufen.
+
+**Tunnel von deinem Rechner aus aufbauen:**
+```bash
+ssh -N -L 4096:127.0.0.1:<WEB_PORT> <benutzer>@<server-adresse>
+```
+Das Fenster bleibt offen, solange der Tunnel läuft. Beenden mit `Strg+C`. Danach im Browser **http://127.0.0.1:4096** öffnen und mit dem `OPENCODE_PASSWORD` aus deiner `.env` anmelden. Fragt der Browser nach einem Benutzernamen, ist es laut OpenCode-Doku `opencode`.
 
 **Linux und macOS:** `ssh` ist vorhanden, der Befehl läuft im Terminal.
 
-**Windows:** Windows 10 und 11 bringen einen OpenSSH-Client mit. Der gleiche Befehl läuft in PowerShell oder im Windows Terminal. Prüfen mit `ssh -V`. Alternativ in PuTTY unter *Connection → SSH → Tunnels* den Source port `49374` und die Destination `127.0.0.1:41873` eintragen, dann *Add*.
+**Windows:** Windows 10 und 11 bringen einen OpenSSH-Client mit. Der gleiche Befehl läuft in PowerShell oder im Windows Terminal. Prüfen mit `ssh -V`. Alternativ in PuTTY unter *Connection → SSH → Tunnels* den Source port `4096` und die Destination `127.0.0.1:<WEB_PORT>` eintragen, dann *Add*.
 
 **Tipps:**
-- Läuft auf deinem Rechner schon etwas auf Port 49374 (etwa ein lokales OpenCode), nimm einen anderen lokalen Port, z. B. `-L 4096:127.0.0.1:41873`, und ersetze im Link den Port.
-- Der Hostport ändert sich, wenn der Container neu erstellt wird. Dann Schritt 1 wiederholen.
-- Wegen des gemeinsamen Loopbacks auf dem Server können andere Benutzer des Servers den Port erreichen. Sie scheitern am Passwortschutz, teile deinen Link also nicht.
-- Läuft Podman lokal auf deinem Rechner (macOS, Windows, Linux-Desktop), brauchst du keinen Tunnel. Öffne den Link aus Schritt 1 und ersetze den Port durch den Hostport.
+- Ist lokaler Port 4096 belegt, nimm einen anderen, z. B. `-L 4097:…`.
+- Läuft Podman lokal auf deinem Rechner (macOS, Windows, Linux-Desktop), brauchst du keinen Tunnel. Öffne `http://127.0.0.1:<WEB_PORT>` direkt.
+- Auf einem gemeinsam genutzten Server erreichen andere Benutzer deinen Loopback-Port. Sie scheitern am Passwort, halte es deshalb geheim und lang.
+- Ändert sich das Passwort in der `.env`, Container neu erstellen (`up -d --force-recreate`).
 
 ## 10. Projektspezifische Konfiguration
 
@@ -209,7 +215,8 @@ loginctl enable-linger $USER
 
 | Problem | Lösung |
 |---|---|
-| Weboberfläche nicht erreichbar | `podman compose -p anna port dev 49374` prüfen, Tunnel mit dem aktuellen Hostport neu aufbauen. Läuft der Dienst? `podman compose -p anna exec dev opencode service status` |
+| Weboberfläche nicht erreichbar | Tunnel läuft? `WEB_PORT` stimmt? Läuft der Dienst: `podman compose -p anna exec dev opencode service status` |
+| `port is already allocated` oder `address already in use` | `WEB_PORT` ist belegt. Anderen Port wählen, mit dem Team abstimmen, Container neu erstellen |
 | GitHub-Token abgelehnt | Rechte und Repo-Auswahl prüfen, Token neu erzeugen |
 | Modell wird nicht gefunden | `AI_MODEL` prüfen, dann `devenv-onboard` ausführen |
 | Container startet nicht | `podman compose -p anna logs dev` |
