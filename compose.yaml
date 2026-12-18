@@ -4,6 +4,8 @@ services:
     image: opencode-devenv:local
     restart: unless-stopped
     env_file: .env
+    environment:
+      HOST_USER: ${USER:-}   # nur für die Anleitung im Onboarding-Skript
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]

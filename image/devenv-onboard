@@ -56,6 +56,12 @@ else
   ok "OPENCODE_PASSWORD gesetzt"
 fi
 
+if CODE=$(curl -s -m 3 -o /dev/null -w '%{http_code}' http://127.0.0.1:49374/) && [ "$CODE" != "000" ]; then
+  ok "Weboberfläche läuft (HTTP $CODE)"
+else
+  bad "Weboberfläche antwortet nicht. Kurz warten und erneut prüfen, sonst: opencode service status"
+fi
+
 echo
 echo "== Projektordner =="
 if [ -z "${PROJECTS_DIR:-}" ]; then
@@ -78,7 +84,26 @@ command -v codebase-memory-mcp     >/dev/null && ok "codebase-memory-mcp vorhand
 
 echo
 if [ "$FAIL" -eq 0 ]; then
-  echo "Alles bereit. OpenCode startest du mit: podman compose -p <name> exec dev opencode"
+  SERVER="${SERVER_HOST:-h2965062.stratoserver.net}"
+  USER_NAME="${HOST_USER:-<dein-server-benutzer>}"
+  PORT="${WEB_PORT:-<WEB_PORT>}"
+  echo "Alles bereit."
+  echo
+  echo "== OpenCode im Terminal (auf dem Server) =="
+  echo "  podman compose -p <name> exec dev opencode"
+  echo
+  echo "== OpenCode im Browser (Weboberfläche über SSH-Tunnel) =="
+  echo "  1. Auf DEINEM Rechner ein Terminal öffnen (Linux/macOS: Terminal, Windows: PowerShell)"
+  echo "     und diesen Befehl ausführen. Das Fenster muss offen bleiben:"
+  echo
+  echo "       ssh -N -L 4096:127.0.0.1:${PORT} ${USER_NAME}@${SERVER}"
+  echo
+  echo "  2. Im Browser öffnen:"
+  echo
+  echo "       http://127.0.0.1:4096"
+  echo
+  echo "  3. Anmelden mit OPENCODE_PASSWORD aus deiner .env."
+  echo "  Beenden mit Strg+C. Ist Port 4096 bei dir belegt, nimm z. B. 4097 statt 4096."
 else
   echo "Behebe die Punkte oben, ändere die .env und starte den Container neu."
   exit 1

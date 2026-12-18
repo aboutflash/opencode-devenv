@@ -92,7 +92,7 @@ podman compose -p anna up -d --build
 podman compose -p anna exec dev devenv-onboard
 ```
 
-Das Skript prüft GitHub-Token, Requesty-Key, das Passwort der Weboberfläche, den Projektordner, die Werkzeuge und die Dateien `guidance.md` und `CBM.md`. Bei Fehlern die `.env` anpassen, dann `podman compose -p anna up -d --force-recreate` und das Skript erneut ausführen.
+Das Skript prüft GitHub-Token, Requesty-Key, das Passwort der Weboberfläche, den Projektordner, die Werkzeuge und die Dateien `guidance.md` und `CBM.md`. Bei Fehlern die `.env` anpassen, dann `podman compose -p anna up -d --force-recreate` und das Skript erneut ausführen. Bei Erfolg gibt das Skript auch den fertigen SSH-Tunnel-Befehl und den Link zur Weboberfläche aus, siehe Abschnitt 9.
 
 ## 8. Mit OpenCode arbeiten
 
