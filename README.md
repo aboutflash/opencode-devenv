@@ -46,7 +46,7 @@ cd opencode-devenv
 
 ```bash
 cp .env.example .env
-mkdir -p ssh
+mkdir -p ssh IdeaProjects
 cat ~/.ssh/id_ed25519.pub > ssh/authorized_keys
 ```
 
@@ -61,6 +61,7 @@ In `.env` trägst du ein:
 | `GIT_USER_NAME`, `GIT_USER_EMAIL` | für deine Commits |
 | `PG_PASSWORD` | z. B. mit `openssl rand -hex 24` erzeugen |
 | `SSH_PORT` | eindeutiger Port, vom Admin zuweisen |
+| `PROJECTS_DIR` | Host-Ordner für deine Projekte, Standard `./IdeaProjects`. Muss existieren |
 
 `.env` und `ssh/` sind in `.gitignore` eingetragen und dürfen nie committet werden.
 
@@ -108,7 +109,7 @@ ssh -p <SSH_PORT> node@<server-adresse>
 opencode
 ```
 
-Projekte klonst du nach `~/IdeaProjects`. Für die Bearbeitung im IDE kannst du lokal arbeiten und per Git synchronisieren.
+Projekte klonst du nach `~/IdeaProjects`. Der Ordner liegt auf dem Host (`PROJECTS_DIR`) und bleibt auch erhalten, wenn der Container neu gebaut wird. Du kannst die Dateien dort direkt vom Host aus bearbeiten oder sichern.
 
 Keys und `DATABASE_URL` stehen auch in SSH-Sitzungen bereit. Sie werden beim Container-Start aus der `.env` in Dateien unter `~/.config/devenv/` und `~/.devenv_env` geschrieben.
 
