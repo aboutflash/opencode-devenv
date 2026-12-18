@@ -47,6 +47,18 @@ else
 fi
 
 echo
+echo "== Projektordner =="
+if [ -z "${PROJECTS_DIR:-}" ]; then
+  bad "PROJECTS_DIR ist in der .env nicht gesetzt"
+elif ! grep -q ' /home/node/projects ' /proc/self/mountinfo; then
+  bad "Host-Ordner ist nicht nach ~/projects eingebunden (Ordner $PROJECTS_DIR auf dem Host anlegen, Container neu erstellen)"
+elif ! setpriv --reuid=node --regid=node --init-groups test -w /home/node/projects; then
+  bad "~/projects ist für node nicht beschreibbar (userns_mode keep-id prüfen)"
+else
+  ok "Projektordner $PROJECTS_DIR ist eingebunden und beschreibbar"
+fi
+
+echo
 echo "== Werkzeuge =="
 command -v opencode                >/dev/null && ok "opencode vorhanden"               || bad "opencode fehlt"
 command -v rtk                     >/dev/null && ok "rtk vorhanden"                    || bad "rtk fehlt"

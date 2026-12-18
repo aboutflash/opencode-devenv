@@ -53,8 +53,8 @@ COPY devenv-onboard /usr/local/bin/devenv-onboard
 COPY opencode.json.tmpl /etc/devenv/opencode.json.tmpl
 COPY opencode.system.json.tmpl /etc/devenv/opencode.system.json.tmpl
 RUN chmod 0755 /usr/local/bin/devenv-init /usr/local/bin/devenv-onboard \
- && install -d -o node -g node /home/node/IdeaProjects
+ && install -d -o node -g node /home/node/projects
 
-WORKDIR /home/node/IdeaProjects
+WORKDIR /home/node/projects
 ENTRYPOINT ["/usr/local/bin/devenv-init"]
 CMD ["sleep", "infinity"]

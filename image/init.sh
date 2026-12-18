@@ -21,7 +21,7 @@ install -d -m 755 -o node -g node \
   "$HOME/.config/opencode" \
   "$HOME/.config/rtk" \
   "$HOME/.claude" \
-  "$HOME/IdeaProjects"
+  "$HOME/projects"
 
 # 3) Public Keys des Nutzers übernehmen
 if [ -f /run/devenv/authorized_keys ]; then

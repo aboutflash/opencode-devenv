@@ -26,7 +26,7 @@ services:
       - "${SSH_PORT}:22"
     volumes:
       - ide-home:/home/node
-      - ${PROJECTS_DIR:-./IdeaProjects}:/home/node/IdeaProjects
+      - ${PROJECTS_DIR:-${HOME}/IdeaProjects}:/home/node/projects
       - ./ssh/authorized_keys:/run/devenv/authorized_keys:ro
       - ./guidance.md:/guidance.md:ro
       - ./CBM.md:/CBM.md:ro
