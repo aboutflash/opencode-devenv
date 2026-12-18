@@ -2,4 +2,3 @@
 *.sh            text eol=lf
 image/init.sh   text eol=lf
 image/devenv-onboard text eol=lf
-image/opencode-wrapper text eol=lf

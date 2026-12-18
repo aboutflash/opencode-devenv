@@ -30,23 +30,19 @@ RUN curl -fsSL https://raw.githubusercontent.com/DeusData/codebase-memory-mcp/ma
  && rm -f /tmp/cbm-install.sh \
  && codebase-memory-mcp --version
 
-# OpenCode global. Das echte Binary wird nach opencode-bin verschoben und
-# durch einen Wrapper ersetzt, der immer als Nutzer node startet.
+# OpenCode global
 RUN npm config set allow-scripts=@opencode/cli --location=user
 RUN npm install -g @opencode/cli \
  && npm cache clean --force \
- && test -e /usr/local/bin/opencode \
- && mv /usr/local/bin/opencode /usr/local/bin/opencode-bin
-COPY opencode-wrapper /usr/local/bin/opencode
-RUN chmod 0755 /usr/local/bin/opencode
+ && test -e /usr/local/bin/opencode
 
 COPY init.sh /usr/local/bin/devenv-init
 COPY devenv-onboard /usr/local/bin/devenv-onboard
 COPY opencode.json.tmpl /etc/devenv/opencode.json.tmpl
 COPY opencode.system.json.tmpl /etc/devenv/opencode.system.json.tmpl
 RUN chmod 0755 /usr/local/bin/devenv-init /usr/local/bin/devenv-onboard \
- && install -d -o node -g node /home/node/projects
+ && mkdir -p /root/projects
 
-WORKDIR /home/node/projects
+WORKDIR /root/projects
 ENTRYPOINT ["/usr/local/bin/devenv-init"]
 CMD ["sleep", "infinity"]

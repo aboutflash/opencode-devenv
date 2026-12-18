@@ -101,11 +101,9 @@ Das Skript prüft GitHub-Token, Requesty-Key, das Passwort der Weboberfläche, d
 podman compose -p anna exec dev opencode
 ```
 
-Der Befehl startet OpenCode automatisch als Nutzer `node`. Dafür sorgt ein Wrapper im Image, sodass du kein `-u node` angeben musst.
-
-**Shell im Container** (als `node`, nicht als root):
+**Shell im Container:**
 ```bash
-podman compose -p anna exec -u node dev bash
+podman compose -p anna exec dev bash
 ```
 
 **Weboberfläche:** siehe Abschnitt 9.
@@ -118,16 +116,14 @@ Projekte klonst du nach `~/projects`. Der Ordner liegt auf dem Host (`PROJECTS_D
 # MCP-Server: beide sollten "connected" zeigen
 podman compose -p anna exec dev opencode mcp list
 
-# RTK: Installation und Konfiguration (als node, daher -u node)
-podman compose -p anna exec -u node dev rtk init --show
+# RTK: Installation und Konfiguration
+podman compose -p anna exec dev rtk init --show
 
-# RTK: bisher eingesparte Tokens (als node, daher -u node)
-podman compose -p anna exec -u node dev rtk gain
+# RTK: bisher eingesparte Tokens
+podman compose -p anna exec dev rtk gain
 ```
 
 Der Container startet den OpenCode-Dienst beim Start vor, daher zeigt `mcp list` direkt nach dem Start die Server an. Falls doch nichts erscheint, Container neu starten und erneut prüfen.
-
-Befehle, die du nicht über `opencode` oder `devenv-onboard` startest, laufen standardmäßig als root. Für Arbeiten im Home-Verzeichnis deshalb immer `-u node` angeben.
 
 ## 9. Weboberfläche über SSH-Tunnel
 
@@ -169,7 +165,7 @@ Eine `opencode.json` im Projekt-Root wird mit der Team-Konfiguration zusammengef
 
 - **Modell:** im Projekt frei wählbar, z. B. `"model": "requesty/<anderes-modell>"`.
 - **Zusätzliche Modelle:** unter `provider.requesty.models`.
-- **Gesperrt:** Provider-Endpunkt und API-Key. Sie stehen in einer Systemdatei, die Vorrang hat.
+- **Gesperrt:** Provider-Endpunkt und API-Key. Sie stehen in einer Systemdatei, die Vorrang vor Projekt-Konfigurationen hat. Das ist kein Schreibschutz: Als root im Container lässt sich die Datei ändern.
 
 ```json
 {
@@ -222,11 +218,10 @@ loginctl enable-linger $USER
 | Container startet nicht | `podman compose -p anna logs dev` |
 | „Cannot connect to the Docker daemon … podman.sock" | Podman-Socket aktivieren, siehe Voraussetzungen |
 | `mcp list` zeigt keine Server | Container neu starten, dann erneut prüfen. Falls weiter leer: `podman compose -p anna exec dev opencode debug config` |
-| `rtk` zeigt Hook oder Konfiguration als fehlend | Mit `-u node` ausführen, sonst prüft RTK das Root-Home |
-| Git meldet „dubious ownership" im Home | Befehl als `node` ausführen (`-u node`) |
 
 ## Sicherheit
 
 - Token und API-Key liegen nur in deiner lokalen `.env`. Im Container liegen sie als Umgebungsvariablen vor.
 - Tokens mit wenigen Rechten und Ablauf erzeugen.
 - Der Container hat keinen Zugriff auf einen Docker-Daemon des Hosts und läuft rootless.
+- Prozesse im Container laufen als root. Weil der Container rootless ist, entspricht das auf dem Host deinem eigenen Benutzer, also deinen Rechten auf `PROJECTS_DIR`. Alles, was im Container läuft (auch der KI-Agent), kann dort schreiben. Mounte deshalb nur den Projektordner, nie dein ganzes Home.
