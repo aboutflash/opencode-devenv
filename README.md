@@ -110,6 +110,30 @@ opencode
 
 Projekte klonst du nach `~/IdeaProjects`. Für die Bearbeitung im IDE kannst du lokal arbeiten und per Git synchronisieren.
 
+Keys und `DATABASE_URL` stehen auch in SSH-Sitzungen bereit. Sie werden beim Container-Start aus der `.env` in Dateien unter `~/.config/devenv/` und `~/.devenv_env` geschrieben.
+
+### Datenbank (Postgres)
+
+Jeder hat eine eigene Postgres-Instanz, die nur im Container erreichbar ist. Benutzer `dev`, Datenbank `dev`, Passwort aus `PG_PASSWORD`. Die Verbindungs-URL steht in der Variable `DATABASE_URL`.
+
+```bash
+# In SSH-Sitzung oder per exec
+psql "$DATABASE_URL"
+
+# Direkt vom Server aus
+podman compose -p anna exec dev sh -c 'psql "$DATABASE_URL"'
+```
+
+Für GUI-Clients (DBeaver, IntelliJ) ist der Port nicht veröffentlicht. Verbinde über einen SSH-Tunnel durch den Container:
+
+```bash
+ssh -N -L 5432:db:5432 -p <SSH_PORT> node@<server-adresse>
+```
+
+Danach verbindest du dich mit `localhost:5432`, Benutzer `dev`.
+
+`PG_PASSWORD` wird nur beim ersten Anlegen der Datenbank gesetzt. Wenn du es später änderst, passe das Passwort in psql mit `ALTER USER dev PASSWORD '…';` an, oder lösche das Volume `pgdata` (dabei gehen alle Daten verloren).
+
 ### Werkzeuge prüfen
 
 ```bash
@@ -153,6 +177,12 @@ podman compose -p anna up -d --build
 
 Projekte, Sitzungen und Datenbank liegen in benannten Volumes und bleiben erhalten.
 
+Ändert sich ein Key oder Token in der `.env`, schreibt der Container die Dateien beim nächsten Start neu:
+
+```bash
+podman compose -p anna up -d --force-recreate
+```
+
 **Achtung zu OpenCode:** OpenCode ist bewusst nicht auf eine Version festgelegt, damit du immer die aktuelle erhältst. Der Build nutzt jedoch den Cache. Solange sich das Dockerfile nicht ändert, bleibt der Schritt mit der installierten Version erhalten, und ein normales `--build` zieht keine neue Version. Für ein echtes Update daher ohne Cache bauen:
 
 ```bash
@@ -182,9 +212,11 @@ loginctl enable-linger $USER
 | `mcp list` zeigt keine Server | Container neu starten, dann erneut prüfen. Falls weiter leer: `podman compose -p anna exec dev opencode debug config` |
 | `rtk` zeigt Hook oder Konfiguration als fehlend | Mit `-u node` ausführen, sonst prüft RTK das Root-Home |
 | Git meldet „dubious ownership" im Home | Befehl als `node` ausführen (`-u node`) |
+| `DATABASE_URL` in SSH-Sitzung leer | Neue SSH-Sitzung öffnen. Falls weiter leer, prüfen, ob `~/.devenv_env` existiert, und Container mit `--force-recreate` neu starten |
+| OpenCode hat keinen Zugriff auf Requesty oder GitHub | `~/.config/devenv/` prüfen. Falls die Dateien fehlen, `podman compose -p anna up -d --build` ausführen |
 
 ## Sicherheit
 
-- Token und API-Key liegen nur in deiner lokalen `.env`.
+- Token und API-Key liegen nur in deiner lokalen `.env`. Im Container werden sie als Dateien mit Modus 600 unter `~/.config/devenv/` abgelegt, nur für den Nutzer `node` lesbar.
 - Tokens mit wenigen Rechten und Ablauf erzeugen.
 - Der Container hat keinen Zugriff auf einen Docker-Daemon des Hosts und läuft rootless.
